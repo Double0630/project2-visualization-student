@@ -1,0 +1,358 @@
+﻿% ============================================================
+%  深圳大学实验报告模板（SZU Experiment Report Template）
+% This template can be modified according to the specific requirements of your experiment or project.
+% Produced by: Chao Fan and Kewei Ou, AI School of SZU
+% ============================================================
+
+\documentclass[a4paper,12pt]{article}
+
+% ----------------------------
+% 中文与字体支持
+% ----------------------------
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK SC}
+
+% ----------------------------
+% 页面设置与常用宏包
+% ----------------------------
+\usepackage{geometry}
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{verbatim}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{enumitem}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!50!black,
+    urlcolor=blue!50!black
+}
+
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlist[itemize]{leftmargin=1.5em,itemsep=1pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=1pt,topsep=2pt}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{2pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\repoURL}{https://github.com/Double0630/project2-visualization-student}
+
+% ----------------------------
+% 页眉页脚设置
+% ----------------------------
+\fancyhf{}
+\fancyhead[C]{}
+\fancyhead[R]{}
+
+% ============================================================
+%                      文档开始
+% ============================================================
+
+\begin{document}
+
+% ============================================================
+% 封面页
+% ============================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 验 \ 报 \ 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+    \underline{\makebox[8cm][c]{Iris 分类器可视化}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+    \underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+    \underline{\makebox[8cm][c]{}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+    \underline{\makebox[8cm][c]{舒婷}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+    \underline{\makebox[3cm][c]{}}
+    \hspace{0.5cm}
+    \textbf{学号}
+    \underline{\makebox[3cm][c]{}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+    \underline{\makebox[8cm][c]{2026 年 11 月}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+    \underline{\makebox[8cm][c]{2026 年 12 月 3 日}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+% ============================================================
+% 正文部分
+% ============================================================
+
+\section{Objectives}
+
+本实验的目标是利用 Matplotlib 对 Iris 数据集上的分类器进行结果可视化，包括二维预测区域、三类概率图、三维决策平面、三维概率分布和一个扩展可视化。具体目标如下：
+
+\begin{enumerate}
+    \item 在花瓣长度 $x_3$ 与花瓣宽度 $x_4$ 构成的二维平面上比较逻辑回归和随机森林，分析二者的决策边界和概率分布差异；
+    \item 使用 \code{[sepal width, petal length, petal width]} 三个原始特征，绘制 versicolor/virginica 二分类器的 $P(\mathrm{virginica})=0.5$ 决策平面；
+    \item 在三维特征空间中构造探针网格，显示 $P(\mathrm{virginica})$ 的连续变化；
+    \item 回放 301 组保存的权重和偏置，观察分类边界随训练轮次的变化。
+\end{enumerate}
+
+\textbf{本人负责部分：}本实验为个人独立完成。本人负责数据划分与标准化、四个 Task 的全部绘图代码、模型参数和误差分析、指标导出、README、实验报告及可复现性检查，不存在未说明的队友分工。
+
+\section{Overview}
+
+本实验直接使用 \code{sklearn.datasets.load\_iris()} 提供的 Iris 数据，核心流程如下：
+
+\begin{enumerate}
+    \item[Spot 1]: 固定 \code{random\_state=42} 进行分层划分，得到 105 条训练样本和 45 条验证样本；
+    \item[Spot 2]: 只在训练集上拟合 \code{StandardScaler}，再用于验证集和二维探针；
+    \item[Spot 3]: 在 $160\times120$ 的二维网格上分别预测逻辑回归和随机森林的类别与概率；
+    \item[Spot 4]: 取全部 100 个非 setosa 样本拟合二分类逻辑回归，绘制三维平面和概率探针；
+    \item[Spot 5]: 使用课程提供的 \code{learning\_states.npz} 和 \code{learning\_history.csv} 完成任务 4 回放。
+\end{enumerate}
+
+Task 1 对比逻辑回归（\code{max\_iter=500}）和随机森林（100 棵树，\code{random\_state=42}）。Task 2/3 直接在厘米原值上拟合二分类模型，因此其参数与 Task 1 的标准化二维模型不能直接比较。三个物种固定使用蓝、橙、绿三色；三维概率采用 \code{coolwarm} 色图，颜色范围固定为 0--1。
+
+\section{Implementations}
+
+\subsection{代码结构}
+
+全部代码集中在 \code{main.py} 中，主要结构如下：
+
+\begin{enumerate}
+    \item[Part 1]: \code{plot\_regions} 绘制二维预测区域、类别边界和实测样本；
+    \item[Part 2]: \code{plot\_probabilities} 为 setosa、versicolor、virginica 各绘制一张概率图；
+    \item[Part 3]: \code{plot\_boundary\_3d} 根据模型参数求 $P(\mathrm{virginica})=0.5$ 平面；
+    \item[Part 4]: \code{plot\_probability\_3d} 在 $9\times13\times9=1053$ 个三维探针上绘制概率；
+    \item[Part 5]: \code{draw\_frame}、\code{plot\_accuracy\_history} 和 \code{plot\_learning\_replay} 完成任务 4。
+\end{enumerate}
+
+\subsection{三维平面推导}
+
+二分类模型的线性得分为
+\begin{equation}
+s=w_2x_2+w_3x_3+w_4x_4+b.
+\end{equation}
+当 $s=0$ 时，两类概率相等，因此
+\begin{equation}
+x_4=-\frac{w_2x_2+w_3x_3+b}{w_4}.
+\end{equation}
+本实验得到
+\[
+w_2=-0.606888,\quad w_3=2.794962,\quad w_4=2.437415,\quad b=-15.980358.
+\]
+
+\subsection{可复现性与数据恢复}
+
+项目仓库地址：
+\begin{center}
+\url{\repoURL}
+\end{center}
+提交前需将 \code{Double0630} 替换为实际 GitHub 用户名，并确保仓库对助教和老师开放。
+
+推荐环境为 Python 3.11。实际验证版本为 NumPy 2.4.6、Matplotlib 3.11.2、scikit-learn 1.9.1、Pillow 12.3.0。安装与运行命令如下：
+
+\begin{verbatim}
+git clone https://github.com/Double0630/project2-visualization-student.git
+cd project2-visualization-student
+python -m venv .venv
+.\.venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python main.py --completed
+\end{verbatim}
+
+仓库应包含 Task 4 所需文件：
+\begin{verbatim}
+data/learning_states.npz
+data/learning_history.csv
+\end{verbatim}
+
+如果文件缺失，请从课程提供的原始压缩包中恢复整个 \code{data/} 目录，再用 PowerShell 校验：
+\begin{verbatim}
+Get-FileHash data\learning_states.npz -Algorithm SHA256
+Get-FileHash data\learning_history.csv -Algorithm SHA256
+\end{verbatim}
+
+预期 SHA-256：
+\begin{center}
+\footnotesize
+\code{learning\_states.npz}\\
+\code{A5D8D0A40C8813261AA8509E0365A679187E42B755329D8D0B9E859A0B4216AE}\\[3pt]
+\code{learning\_history.csv}\\
+\code{CC151998DA235BF9F430C81BFAD79639DA05D923C960676A9F39D339B06B472E}
+\end{center}
+
+\section{Results}
+
+\subsection{Task 1：二维分类区域与概率}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figs/fig1_task1_regions.jpg}
+    \caption{逻辑回归（左）与随机森林（右）的预测区域及全部实测样本。}
+    \label{fig:regions}
+\end{figure}
+
+图~\ref{fig:regions} 中背景颜色表示预测类别，实心圆表示实测样本。逻辑回归给出近似直线的分界；随机森林的边界呈阶梯和矩形块，是决策树在特征阈值处切分空间的结果。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/fig2_task1_probabilities.jpg}
+    \caption{逻辑回归（上）与随机森林（下）的三类概率图，统一使用 0--1 色标。}
+    \label{fig:probabilities}
+\end{figure}
+
+图~\ref{fig:probabilities} 每列依次对应 setosa、versicolor、virginica，黑色等高线标出概率 0.5。逻辑回归概率连续变化；随机森林概率在叶节点内部保持常数，形成分段结构。
+
+\begin{table}[H]
+\centering
+\caption{Task 1 验证结果与参考容差}
+\label{tab:task1}
+\begin{tabular}{lccc}
+\toprule
+模型 & 正确数 & 验证准确率 & 参考容差 \\
+\midrule
+逻辑回归 & 41/45 & 0.9111 & $\pm0.0001$ \\
+随机森林 & 43/45 & 0.9556 & $\pm0.0001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+共同错分样本索引为 77 和 106（从 0 开始）：样本 77 的真实类别为 versicolor，却被预测为 virginica；样本 106 的真实类别为 virginica，却被预测为 versicolor。逻辑回归还错分 133、134。当前作业不重建连续目标量，因此上次评语中的 \code{mean\_abs} 不适用于本任务，表中使用分类准确率和参考容差作为数值证据。
+
+\subsection{Task 2：三维决策平面}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\linewidth]{figs/fig3_boundary_3d.jpg}
+    \caption{二分类器在三个原始特征空间中的 $P(\mathrm{virginica})=0.5$ 决策平面。}
+    \label{fig:boundary}
+\end{figure}
+
+图~\ref{fig:boundary} 中灰色半透明曲面为 0.5 平面，橙色和绿色点分别表示 versicolor 与 virginica。多数 virginica 位于平面上方，多数 versicolor 位于平面下方，但重叠区仍有少量点落在另一侧。
+
+\subsection{Task 3：三维概率探针}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\linewidth]{figs/fig4_probability_3d.jpg}
+    \caption{三维探针网格上的 $P(\mathrm{virginica})$；黑色空心圆为实测样本。}
+    \label{fig:prob3d}
+\end{figure}
+
+图~\ref{fig:prob3d} 中，随着花瓣长度和花瓣宽度增大，颜色整体由蓝向红过渡。由于 \code{model.classes\_} 为 $[1,2]$，代码读取的是概率矩阵第二列，即 $P(\mathrm{virginica})$。探针是人工构造的模型输入，不是新增观测记录。
+
+\subsection{Task 4：学习过程回放}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figs/fig5_learning_replay.jpg}
+    \caption{第 0、15、100、300 轮预测区域与完整准确率曲线。}
+    \label{fig:replay}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Task 4 同一阶段的训练/验证准确率对照}
+\label{tab:task4}
+\begin{tabular}{rccc}
+\toprule
+Epoch & 训练准确率 & 验证准确率 & 参考容差 \\
+\midrule
+0   & 0.2667 & 0.2667 & $\pm0.0001$ \\
+15  & 0.7048 & 0.6889 & $\pm0.0001$ \\
+100 & 0.9619 & 0.9333 & $\pm0.0001$ \\
+300 & 0.9714 & 0.9111 & $\pm0.0001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+图~\ref{fig:replay} 和表~\ref{tab:task4} 表明：第 0 轮模型几乎无区分能力；第 15 轮边界开始移动；第 100 轮验证准确率已达到 93.3\%；第 300 轮训练准确率升至 97.1\%，验证准确率为 91.1\%。第 100 轮之后验证准确率趋于平台，继续训练主要提高训练集拟合程度。
+
+\section{Discussion}
+
+\textbf{模型比较。}随机森林在本次 45 条验证样本上比逻辑回归多正确 2 条。随机森林能够形成局部矩形边界，适合拟合花瓣尺寸上的非线性阈值；逻辑回归只能给出线性分界，但参数少、概率变化平滑，更容易解释。
+
+\textbf{失败原因。}错误样本 77 和 106 都位于两类重叠区域，单靠两个花瓣特征不足以完全区分。验证集只有 45 条，1 条错误会造成约 2.2 个百分点变化，因此 91.1\% 与 95.6\% 的差距不宜过度解读。
+
+\textbf{轴序和概率列核查。}Task 1 固定使用 $(x_3,x_4)$，Task 2/3 固定使用 $(x_2,x_3,x_4)$，Task 3 使用二分类概率矩阵第二列。图、表、坐标轴和图注使用同一顺序，避免轴序错位。
+
+\textbf{局限性与改进。}二维比较只用了两个特征；三维二分类模型使用全部非 setosa 样本，评价口径与 Task 1 的 45 条留出验证不同。三维概率图仍受视角和点遮挡影响。后续可加入交叉验证、混淆矩阵、macro-F1、三维正交切片和状态动画。
+
+\newpage
+
+% ============================================================
+% 批阅与成绩评定页
+% ============================================================
+
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}

@@ -1,0 +1,74 @@
+{
+  "split": {
+    "train": 105,
+    "validation": 45
+  },
+  "two_dimensional_models": {
+    "logistic": {
+      "correct": 41,
+      "total": 45,
+      "errors": [
+        {
+          "sample_index": 133,
+          "actual": 2,
+          "predicted": 1
+        },
+        {
+          "sample_index": 134,
+          "actual": 2,
+          "predicted": 1
+        },
+        {
+          "sample_index": 77,
+          "actual": 1,
+          "predicted": 2
+        },
+        {
+          "sample_index": 106,
+          "actual": 2,
+          "predicted": 1
+        }
+      ],
+      "accuracy": 0.9111111111111111
+    },
+    "forest": {
+      "correct": 43,
+      "total": 45,
+      "errors": [
+        {
+          "sample_index": 77,
+          "actual": 1,
+          "predicted": 2
+        },
+        {
+          "sample_index": 106,
+          "actual": 2,
+          "predicted": 1
+        }
+      ],
+      "accuracy": 0.9555555555555556
+    }
+  },
+  "binary_model": {
+    "training_samples": 100,
+    "classes": [
+      1,
+      2
+    ],
+    "coefficients": [
+      -0.6068884868231872,
+      2.794962156159847,
+      2.4374146967582386
+    ],
+    "intercept": -15.980358188671964
+  },
+  "task4": {
+    "states": 301,
+    "selected_epochs": [
+      0,
+      15,
+      100,
+      300
+    ]
+  }
+}

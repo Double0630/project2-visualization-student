@@ -1,0 +1,12 @@
+﻿__pycache__/
+*.py[cod]
+.idea/
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+.tools/
+report/zip_verify*/
+report/template_reference*/
+tasks.py
+task-sources/
