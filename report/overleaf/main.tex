@@ -23,7 +23,7 @@
 \usepackage{graphicx}
 \usepackage{fancyhdr}
 \usepackage{tikz}
-\usetikzlibrary{calc}
+\usetikzlibrary{calc,positioning,arrows.meta}
 \usepackage{verbatim}
 \usepackage{float}
 \usepackage{amsmath}
@@ -106,9 +106,9 @@
 % 正文部分
 % ============================================================
 
-\section{Objectives}
+﻿\section{Objectives}
 
-本实验的目标是利用 Matplotlib 对 Iris 数据集上的分类器进行结果可视化，包括二维预测区域、三类概率图、三维决策平面、三维概率分布和一个扩展可视化。具体目标如下：
+本实验使用 Matplotlib 对 Iris 数据集上的分类器进行结果可视化，目标是完成二维预测区域、三类概率图、三维决策平面、三维概率分布和一个扩展可视化。具体目标如下：
 
 \begin{enumerate}
     \item 在花瓣长度 $x_3$ 与花瓣宽度 $x_4$ 构成的二维平面上比较逻辑回归和随机森林，分析二者的决策边界和概率分布差异；
@@ -117,60 +117,100 @@
     \item 回放 301 组保存的权重和偏置，观察分类边界随训练轮次的变化。
 \end{enumerate}
 
-\textbf{本人负责部分：}本实验为个人独立完成。本人负责数据划分与标准化、四个 Task 的全部绘图代码、模型参数和误差分析、指标导出、README、实验报告及可复现性检查，不存在未说明的队友分工。
+本报告所列代码、图表、数值结果和文字分析均由本人独立完成。本人承担的工作及对应交付物如表~\ref{tab:work} 所示。
+
+\begin{table}[H]
+\centering
+\small
+\caption{本人完成的工作与对应交付物}
+\label{tab:work}
+\begin{tabular}{p{1.8cm}p{8.6cm}p{3.2cm}}
+\toprule
+部分 & 本人完成的工作 & 交付物 \\
+\midrule
+Task 1 & 固定数据划分和标准化参数，训练逻辑回归与随机森林，生成二维预测区域和三类概率图，并核对验证错误样本。 & 4 张二维图、准确率与错误索引 \\
+Task 2 & 使用 100 个非 setosa 样本训练二分类器，由线性得分方程推导并绘制 $P(\mathrm{virginica})=0.5$ 平面。 & 三维决策平面图、模型参数 \\
+Task 3 & 构造 $9\times13\times9$ 三维探针网格，读取正确的概率列，绘制固定 0--1 色标的概率图。 & 三维概率图 \\
+Task 4 & 读取 301 组保存状态和准确率历史，按相同 scaler 重放四个 epoch，并绘制状态面板和准确率曲线。 & 学习回放扩展图 \\
+复现 & 编写 README、依赖清单和指标导出逻辑，记录数据文件校验值，整理 Overleaf 实验报告。 & README、\code{metrics.json}、报告源码 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Overview}
 
-本实验直接使用 \code{sklearn.datasets.load\_iris()} 提供的 Iris 数据，核心流程如下：
+本实验直接使用 \code{sklearn.datasets.load\_iris()} 提供的 Iris 数据。本人按照图~\ref{fig:workflow} 的流程完成数据处理、模型训练、可视化和结果核验。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, rounded corners, fill=blue!6, align=center,
+                minimum width=2.15cm, minimum height=1.05cm, font=\footnotesize},
+    arr/.style={-Latex, thick, blue!55!black}
+]
+\node[box] (data) {Iris 数据\\分层划分};
+\node[box, right=0.28cm of data] (scale) {训练集\\标准化};
+\node[box, right=0.28cm of scale] (two) {二维分类\\与概率};
+\node[box, right=0.28cm of two] (three) {三维平面\\与探针};
+\node[box, right=0.28cm of three] (replay) {保存状态\\回放};
+\node[box, right=0.28cm of replay] (export) {图表与\\指标导出};
+\draw[arr] (data) -- (scale);
+\draw[arr] (scale) -- (two);
+\draw[arr] (two) -- (three);
+\draw[arr] (three) -- (replay);
+\draw[arr] (replay) -- (export);
+\end{tikzpicture}
+\caption{本人实现的整体处理流程}
+\label{fig:workflow}
+\end{figure}
+
+具体步骤如下：
 
 \begin{enumerate}
-    \item[Spot 1]: 固定 \code{random\_state=42} 进行分层划分，得到 105 条训练样本和 45 条验证样本；
-    \item[Spot 2]: 只在训练集上拟合 \code{StandardScaler}，再用于验证集和二维探针；
-    \item[Spot 3]: 在 $160\times120$ 的二维网格上分别预测逻辑回归和随机森林的类别与概率；
-    \item[Spot 4]: 取全部 100 个非 setosa 样本拟合二分类逻辑回归，绘制三维平面和概率探针；
-    \item[Spot 5]: 使用课程提供的 \code{learning\_states.npz} 和 \code{learning\_history.csv} 完成任务 4 回放。
+    \item 本人读取 Iris 数据，选取花瓣长度和花瓣宽度作为 Task 1 的二维特征，并检查三个类别的样本数量；
+    \item 固定 \code{random\_state=42} 进行分层划分，得到 105 条训练样本和 45 条验证样本；
+    \item 只在训练集上拟合 \code{StandardScaler}，避免验证集和探针网格参与参数估计；
+    \item 在 $160\times120$ 的二维网格上分别调用逻辑回归和随机森林的 \code{predict} 与 \code{predict\_proba}，得到预测类别和三类概率；
+    \item 取全部 100 个非 setosa 样本拟合三特征二分类模型，由 \code{coef\_} 和 \code{intercept\_} 推导 0.5 决策平面；
+    \item 在三个特征的观测范围内构造 1053 个三维探针，按模型类别顺序读取 $P(\mathrm{virginica})$；
+    \item 载入 \code{learning\_states.npz} 和 \code{learning\_history.csv}，用同一 scaler 重放 epoch 0、15、100、300 的预测区域；
+    \item 对比验证准确率、错误样本和训练曲线，导出图片与 \code{metrics.json}，并整理本报告。
 \end{enumerate}
-
-Task 1 对比逻辑回归（\code{max\_iter=500}）和随机森林（100 棵树，\code{random\_state=42}）。Task 2/3 直接在厘米原值上拟合二分类模型，因此其参数与 Task 1 的标准化二维模型不能直接比较。三个物种固定使用蓝、橙、绿三色；三维概率采用 \code{coolwarm} 色图，颜色范围固定为 0--1。
 
 \section{Implementations}
 
-\subsection{代码结构}
+\subsection{Task 1 的实现}
 
-全部代码集中在 \code{main.py} 中，主要结构如下：
+本人将二维探针坐标按行展开为 \code{grid}，再对每个探针执行标准化和分类预测。预测结果使用 \code{reshape} 恢复为 $120\times160$ 的网格，随后由 \code{contourf} 绘制区域，由 \code{scatter} 叠加 150 个实测样本。三个物种固定使用蓝、橙、绿三色，类别边界使用黑色等高线表示。
 
-\begin{enumerate}
-    \item[Part 1]: \code{plot\_regions} 绘制二维预测区域、类别边界和实测样本；
-    \item[Part 2]: \code{plot\_probabilities} 为 setosa、versicolor、virginica 各绘制一张概率图；
-    \item[Part 3]: \code{plot\_boundary\_3d} 根据模型参数求 $P(\mathrm{virginica})=0.5$ 平面；
-    \item[Part 4]: \code{plot\_probability\_3d} 在 $9\times13\times9=1053$ 个三维探针上绘制概率；
-    \item[Part 5]: \code{draw\_frame}、\code{plot\_accuracy\_history} 和 \code{plot\_learning\_replay} 完成任务 4。
-\end{enumerate}
+概率图直接使用 \code{predict\_proba} 的三列输出，每一列对应一个物种。三张子图共享 0--1 色标，并在 0.5 处绘制等高线。这样既能比较边界位置，也能观察模型在边界附近的置信程度。逻辑回归与随机森林使用同一训练/验证划分、同一 scaler 和同一探针范围，避免评价条件不一致。
 
-\subsection{三维平面推导}
+\subsection{Task 2 的实现}
 
-二分类模型的线性得分为
+二分类模型的特征顺序为 $x_2,x_3,x_4$，线性得分为
 \begin{equation}
 s=w_2x_2+w_3x_3+w_4x_4+b.
 \end{equation}
-当 $s=0$ 时，两类概率相等，因此
+令 $s=0$，得到
 \begin{equation}
 x_4=-\frac{w_2x_2+w_3x_3+b}{w_4}.
 \end{equation}
-本实验得到
+本人先由模型参数计算该平面，再将超出观测花瓣宽度范围的部分遮罩，避免平面在三维图中无限延伸。实测点按 versicolor 和 virginica 分别着色。本实验得到的参数为
 \[
 w_2=-0.606888,\quad w_3=2.794962,\quad w_4=2.437415,\quad b=-15.980358.
 \]
 
+\subsection{Task 3 的实现}
+
+本人使用 \code{np.meshgrid(..., indexing="ij")} 构造 $9\times13\times9$ 的三维探针，并按列展开为模型输入矩阵。模型的 \code{classes\_} 为 $[1,2]$，因此 \code{predict\_proba(probes)[:,1]} 对应 $P(\mathrm{virginica})$。三维散点固定使用 0--1 的 \code{coolwarm} 色标，实测样本用黑色空心圆表示。
+
+\subsection{Task 4 的实现}
+
+Task 4 使用随课程提供的 301 组权重和偏置。每一轮状态包含形状为 $(2,3)$ 的 $W$ 和形状为 $(3,)$ 的 $b$。本人使用与 Task 1 相同的训练集 scaler 标准化二维探针，再计算 \code{grid @ W + b} 并取最大值类别。扩展图上方重放第 0、15、100、300 轮，下方绘制完整训练/验证准确率曲线。
+
 \subsection{可复现性与数据恢复}
 
-项目仓库地址：
-\begin{center}
-\url{\repoURL}
-\end{center}
-提交前需将 \code{Double0630} 替换为实际 GitHub 用户名，并确保仓库对助教和老师开放。
-
-推荐环境为 Python 3.11。实际验证版本为 NumPy 2.4.6、Matplotlib 3.11.2、scikit-learn 1.9.1、Pillow 12.3.0。安装与运行命令如下：
+项目仓库地址为 \url{\repoURL}。推荐使用 Python 3.11；实际验证版本为 NumPy 2.4.6、Matplotlib 3.11.2、scikit-learn 1.9.1、Pillow 12.3.0。安装和运行命令如下：
 
 \begin{verbatim}
 git clone https://github.com/Double0630/project2-visualization-student.git
@@ -182,13 +222,13 @@ python -m pip install -r requirements.txt
 python main.py --completed
 \end{verbatim}
 
-仓库应包含 Task 4 所需文件：
+Task 4 需要以下文件：
 \begin{verbatim}
 data/learning_states.npz
 data/learning_history.csv
 \end{verbatim}
 
-如果文件缺失，请从课程提供的原始压缩包中恢复整个 \code{data/} 目录，再用 PowerShell 校验：
+若文件缺失，本人从课程原始压缩包中恢复整个 \code{data/} 目录，并使用 PowerShell 校验：
 \begin{verbatim}
 Get-FileHash data\learning_states.npz -Algorithm SHA256
 Get-FileHash data\learning_history.csv -Algorithm SHA256
@@ -205,7 +245,7 @@ Get-FileHash data\learning_history.csv -Algorithm SHA256
 
 \section{Results}
 
-\subsection{Task 1：二维分类区域与概率}
+\subsection{Task 1：二维预测区域与概率}
 
 \begin{figure}[H]
     \centering
@@ -223,7 +263,7 @@ Get-FileHash data\learning_history.csv -Algorithm SHA256
     \label{fig:probabilities}
 \end{figure}
 
-图~\ref{fig:probabilities} 每列依次对应 setosa、versicolor、virginica，黑色等高线标出概率 0.5。逻辑回归概率连续变化；随机森林概率在叶节点内部保持常数，形成分段结构。
+图~\ref{fig:probabilities} 每列依次对应 setosa、versicolor、virginica。逻辑回归概率连续变化；随机森林概率在叶节点内部保持常数，形成分段结构。结合两幅图可知，随机森林在 versicolor/virginica 重叠区形成局部矩形区域，而逻辑回归只能给出线性分界。
 
 \begin{table}[H]
 \centering
@@ -239,7 +279,7 @@ Get-FileHash data\learning_history.csv -Algorithm SHA256
 \end{tabular}
 \end{table}
 
-共同错分样本索引为 77 和 106（从 0 开始）：样本 77 的真实类别为 versicolor，却被预测为 virginica；样本 106 的真实类别为 virginica，却被预测为 versicolor。逻辑回归还错分 133、134。当前作业不重建连续目标量，因此上次评语中的 \code{mean\_abs} 不适用于本任务，表中使用分类准确率和参考容差作为数值证据。
+共同错分样本索引为 77 和 106：样本 77 的真实类别为 versicolor，却被预测为 virginica；样本 106 的真实类别为 virginica，却被预测为 versicolor。逻辑回归还错分 133、134。当前作业不重建连续目标量，因此 \code{mean\_abs} 不适用于本任务，表~\ref{tab:task1} 使用分类准确率和参考容差作为数值证据。
 
 \subsection{Task 2：三维决策平面}
 
@@ -261,7 +301,7 @@ Get-FileHash data\learning_history.csv -Algorithm SHA256
     \label{fig:prob3d}
 \end{figure}
 
-图~\ref{fig:prob3d} 中，随着花瓣长度和花瓣宽度增大，颜色整体由蓝向红过渡。由于 \code{model.classes\_} 为 $[1,2]$，代码读取的是概率矩阵第二列，即 $P(\mathrm{virginica})$。探针是人工构造的模型输入，不是新增观测记录。
+图~\ref{fig:prob3d} 中，随着花瓣长度和花瓣宽度增大，颜色整体由蓝向红过渡。探针是人工构造的模型输入，用于观察模型函数，不代表新增观测记录。
 
 \subsection{Task 4：学习过程回放}
 
@@ -288,17 +328,17 @@ Epoch & 训练准确率 & 验证准确率 & 参考容差 \\
 \end{tabular}
 \end{table}
 
-图~\ref{fig:replay} 和表~\ref{tab:task4} 表明：第 0 轮模型几乎无区分能力；第 15 轮边界开始移动；第 100 轮验证准确率已达到 93.3\%；第 300 轮训练准确率升至 97.1\%，验证准确率为 91.1\%。第 100 轮之后验证准确率趋于平台，继续训练主要提高训练集拟合程度。
+图~\ref{fig:replay} 和表~\ref{tab:task4} 表明：第 0 轮模型几乎无区分能力；第 15 轮边界开始移动；第 100 轮验证准确率达到 93.3\%；第 300 轮训练准确率为 97.1\%，验证准确率为 91.1\%。第 100 轮之后验证准确率趋于平台，继续训练主要提高训练集拟合程度。
 
 \section{Discussion}
 
-\textbf{模型比较。}随机森林在本次 45 条验证样本上比逻辑回归多正确 2 条。随机森林能够形成局部矩形边界，适合拟合花瓣尺寸上的非线性阈值；逻辑回归只能给出线性分界，但参数少、概率变化平滑，更容易解释。
+\textbf{模型比较。}随机森林在 45 条验证样本上比逻辑回归多正确 2 条。随机森林能够形成局部矩形边界，适合拟合花瓣尺寸上的非线性阈值；逻辑回归只能给出线性分界，但参数少、概率变化平滑，更容易解释。
 
-\textbf{失败原因。}错误样本 77 和 106 都位于两类重叠区域，单靠两个花瓣特征不足以完全区分。验证集只有 45 条，1 条错误会造成约 2.2 个百分点变化，因此 91.1\% 与 95.6\% 的差距不宜过度解读。
+\textbf{错误分析。}错误样本 77 和 106 都位于两类重叠区域，单靠两个花瓣特征不足以完全区分。验证集只有 45 条，1 条错误会造成约 2.2 个百分点变化，因此 91.1\% 与 95.6\% 的差距不宜过度解读。
 
-\textbf{轴序和概率列核查。}Task 1 固定使用 $(x_3,x_4)$，Task 2/3 固定使用 $(x_2,x_3,x_4)$，Task 3 使用二分类概率矩阵第二列。图、表、坐标轴和图注使用同一顺序，避免轴序错位。
+\textbf{轴序与概率列核查。}Task 1 固定使用 $(x_3,x_4)$，Task 2/3 固定使用 $(x_2,x_3,x_4)$，Task 3 使用二分类概率矩阵第二列。图、表、坐标轴和图注采用同一特征顺序，避免出现轴序错位。
 
-\textbf{局限性与改进。}二维比较只用了两个特征；三维二分类模型使用全部非 setosa 样本，评价口径与 Task 1 的 45 条留出验证不同。三维概率图仍受视角和点遮挡影响。后续可加入交叉验证、混淆矩阵、macro-F1、三维正交切片和状态动画。
+\textbf{局限性与改进。}二维比较只使用两个特征；三维二分类模型使用全部非 setosa 样本，评价口径与 Task 1 的 45 条留出验证不同。三维概率图仍受视角和点遮挡影响。后续可以加入交叉验证、混淆矩阵、macro-F1、三维正交切片和状态动画。
 
 \newpage
 
