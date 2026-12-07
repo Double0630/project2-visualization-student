@@ -119,34 +119,45 @@
 
 \section{Overview}
 
-\subsection{数据与设置}
+\subsection{数据与评价设置}
 
-Iris 数据由 \code{sklearn.datasets.load\_iris()} 加载。Task 1 使用花瓣长度 $x_3$ 和宽度 $x_4$，固定 \code{random\_state=42} 分层划分出 105 条训练样本和 45 条验证样本。\code{StandardScaler} 仅在训练集上拟合，再用于验证集和二维探针。Task 2/3 使用全部 100 个非 setosa 样本，特征顺序为 $[x_2,x_3,x_4]$，输入保持厘米原值。Task 4 使用课程提供的 301 组保存状态和准确率历史。
+Iris 数据由 \code{sklearn.datasets.load\_iris()} 直接加载。Task 1 选取花瓣长度 $x_3$ 和花瓣宽度 $x_4$ 作为二维特征，并固定 \code{random\_state=42} 进行按物种分层划分，得到 105 条训练样本和 45 条验证样本。\code{StandardScaler} 仅在训练集上拟合，随后用于验证集和二维探针网格，以避免验证信息参与参数估计。
+
+Task 2/3 使用除 setosa 外的全部 100 个样本训练二分类逻辑回归，特征顺序为 $x_2,x_3,x_4$，输入保持厘米原值。Task 4 使用课程提供的 301 组保存状态和对应准确率历史，二维输入采用与 Task 1 相同的训练集 scaler 处理。
 
 \subsection{实验步骤}
 
+实验按照以下步骤完成：
+
 \begin{enumerate}
-    \item 加载并划分数据，在训练集上拟合标准化器；
-    \item 构造二维网格，训练两种分类器并计算预测类别和三类概率；
-    \item 绘制二维预测区域、三类概率图并统计验证错误；
-    \item 拟合三特征二分类模型，由线性得分方程推导 0.5 决策平面；
-    \item 构造 $9\times13\times9$ 三维探针，绘制 $P(\mathrm{virginica})$；
-    \item 使用同一 scaler 回放 epoch 0、15、100、300 的保存状态，并绘制准确率曲线。
+    \item 读取 Iris 数据，检查三个类别的样本数量，并提取花瓣长度和花瓣宽度作为 Task 1 的二维特征；
+    \item 以 \code{random\_state=42} 进行分层划分，得到 105 条训练样本和 45 条验证样本；
+    \item 在训练集上拟合 \code{StandardScaler}，将训练集、验证集和二维探针统一变换到标准化空间；
+    \item 构造 $160\times120$ 的二维网格，分别训练逻辑回归和随机森林，并计算每个探针的预测类别与三类概率；
+    \item 使用 \code{contourf} 绘制预测区域，使用 \code{scatter} 叠加 150 个实测样本；对三类概率分别绘图，并统一采用 0--1 色标；
+    \item 取 100 个非 setosa 样本训练三特征二分类模型，读取 \code{coef\_} 和 \code{intercept\_}，由线性得分方程推导并绘制 0.5 决策平面；
+    \item 在三个特征的观测范围内构造 $9\times13\times9=1053$ 个三维探针，按 \code{classes\_} 顺序读取 $P(\mathrm{virginica})$，并绘制固定色标的概率散点；
+    \item 载入 \code{learning\_states.npz} 和 \code{learning\_history.csv}，利用同一 scaler 重放 epoch 0、15、100、300 的预测区域；
+    \item 统计验证准确率和错误样本，绘制训练/验证准确率曲线，导出图片和 \code{metrics.json}。
 \end{enumerate}
+
+整体处理流程如图~\ref{fig:workflow} 所示。
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
     box/.style={draw, rounded corners, fill=blue!6, align=center,
-                minimum width=2.1cm, minimum height=0.9cm, font=\footnotesize},
+                minimum width=2.15cm, minimum height=1.05cm, font=\footnotesize},
     arr/.style={-Latex, thick, blue!55!black}
 ]
-\node[box] (data) {数据划分\\标准化};
-\node[box, right=0.25cm of data] (two) {二维分类\\与概率};
-\node[box, right=0.25cm of two] (three) {三维平面\\与探针};
-\node[box, right=0.25cm of three] (replay) {状态回放\\与曲线};
-\node[box, right=0.25cm of replay] (export) {结果对比\\与导出};
-\draw[arr] (data) -- (two);
+\node[box] (data) {Iris 数据\\分层划分};
+\node[box, right=0.28cm of data] (scale) {训练集\\标准化};
+\node[box, right=0.28cm of scale] (two) {二维分类\\与概率};
+\node[box, right=0.28cm of two] (three) {三维平面\\与探针};
+\node[box, right=0.28cm of three] (replay) {保存状态\\回放};
+\node[box, right=0.28cm of replay] (export) {图表与\\指标导出};
+\draw[arr] (data) -- (scale);
+\draw[arr] (scale) -- (two);
 \draw[arr] (two) -- (three);
 \draw[arr] (three) -- (replay);
 \draw[arr] (replay) -- (export);
@@ -157,65 +168,77 @@ Iris 数据由 \code{sklearn.datasets.load\_iris()} 加载。Task 1 使用花瓣
 
 \section{Implementations}
 
-\subsection{Task 1：二维区域与概率}
+\subsection{Task 1：多分类器二维区域与概率}
 
-Task 1 需要完成以下工作：
+Task 1 需要完成二维分类边界的比较和三类概率的可视化。具体工作包括：
 
 \begin{enumerate}
-    \item 将二维探针按行展开为 \code{grid}，标准化后分别输入逻辑回归和随机森林；
-    \item 使用 \code{predict} 得到类别标签，经 \code{reshape} 恢复为 $120\times160$ 网格，以 \code{contourf} 绘制预测区域；
-    \item 使用 \code{predict\_proba} 得到三类概率，为每个物种绘制 0--1 色标概率图，并在 0.5 处标出等高线；
-    \item 叠加 150 个实测样本，按蓝、橙、绿区分 setosa、versicolor 和 virginica；
-    \item 在相同 45 条验证样本上比较两种模型，记录准确率和错误样本。
+    \item 选取花瓣长度 $x_3$ 和花瓣宽度 $x_4$ 作为特征，固定 \code{random\_state=42} 进行分层划分，得到 105 条训练样本和 45 条验证样本；
+    \item 只在训练集上拟合 \code{StandardScaler}，并构造 $160\times120$ 的二维探针网格；
+    \item 分别训练逻辑回归和随机森林，使两种模型使用相同的训练数据、标准化参数、特征坐标和探针范围；
+    \item 调用 \code{predict} 得到每个探针的预测类别，使用 \code{reshape} 恢复为二维网格，并以 \code{contourf} 绘制预测区域；
+    \item 调用 \code{predict\_proba} 得到三类概率，为 setosa、versicolor 和 virginica 分别绘制概率图，统一采用 0--1 色标并在 0.5 处标明等高线；
+    \item 将 150 个实测样本叠加到预测区域上，比较实测类别与背景预测是否一致；
+    \item 计算两种分类器在 45 条验证样本上的准确率，并记录错误样本索引，作为后续分析的依据。
 \end{enumerate}
 
-两种模型共用数据划分、scaler 和探针范围，保证边界形态与概率分布具有可比性。
+实现中，三个物种固定使用蓝、橙、绿三色，类别切换位置由黑色等高线标出。概率列严格按照 \code{model.classes\_} 的顺序读取，避免 versicolor 与 virginica 的概率对应错误。
 
 \subsection{Task 2：三维决策平面}
 
-Task 2 需要完成以下工作：
+Task 2 需要将二分类器的 0.5 概率边界表示为三维平面，并说明其几何意义。具体工作包括：
 
 \begin{enumerate}
-    \item 使用 100 个非 setosa 样本训练三特征二分类逻辑回归；
-    \item 由 \code{coef\_} 和 \code{intercept\_} 写出线性得分
+    \item 选取除 setosa 外的 100 个样本，使用 \code{[sepal width x2, petal length x3, petal width x4]} 三个厘米原值特征训练二分类逻辑回归；
+    \item 从模型中读取 \code{coef\_} 和 \code{intercept\_}，写出线性得分
     \begin{equation}
     s=w_2x_2+w_3x_3+w_4x_4+b;
     \end{equation}
-    \item 令 $s=0$，解出
+    \item 令 $s=0$，将花瓣宽度表示为
     \begin{equation}
     x_4=-\frac{w_2x_2+w_3x_3+b}{w_4},
     \end{equation}
-    得到 $P(\mathrm{virginica})=0.5$ 的平面；
-    \item 在 sepal width 与 petal length 网格上计算平面高度，使用 \code{plot\_surface} 绘制，并遮罩超出观测范围的部分；
-    \item 按 versicolor 和 virginica 绘制实测点，标注三个坐标轴及单位。
+    由此得到 $P(\mathrm{virginica})=0.5$ 的平面方程；
+    \item 在 sepal width 和 petal length 的观测范围内构造网格，计算对应的 $x_4$ 坐标，并使用 \code{plot\_surface} 绘制半透明平面；
+    \item 将超出观测花瓣宽度范围的部分进行遮罩，避免无限平面压缩样本点的显示空间；
+    \item 按 versicolor 和 virginica 分别绘制实测点，并标注三个坐标轴及单位。
 \end{enumerate}
 
-模型参数为
+实验得到的模型参数为
 \[
 w_2=-0.606888,\quad w_3=2.794962,\quad w_4=2.437415,\quad b=-15.980358.
 \]
+平面的两侧分别对应更倾向 versicolor 和更倾向 virginica 的区域，平面本身表示两类概率相等的决策边界。
 
 \subsection{Task 3：三维概率探针}
 
-Task 3 需要完成以下工作：
+Task 3 需要在三维特征空间中展示 $P(\mathrm{virginica})$ 的变化。具体工作包括：
 
 \begin{enumerate}
-    \item 构造 $9\times13\times9=1053$ 个三维探针，并按列组成 $(1053,3)$ 输入矩阵；
-    \item 调用 \code{predict\_proba}，根据 \code{classes\_=[1,2]} 读取第二列作为 $P(\mathrm{virginica})$；
-    \item 使用固定 0--1 的 \code{coolwarm} 色标绘制三维散点，并叠加黑色空心实测样本；
-    \item 核对特征轴顺序和概率列顺序，分析概率随特征变化的趋势。
+    \item 根据三个特征的观测最小值和最大值构造 $9\times13\times9=1053$ 个探针点；
+    \item 使用 \code{np.meshgrid(..., indexing="ij")} 生成三维网格，并按列展开为形状为 $(1053,3)$ 的模型输入矩阵；
+    \item 调用 \code{predict\_proba}，根据 \code{classes\_=[1,2]} 的顺序读取第二列作为 $P(\mathrm{virginica})$；
+    \item 使用固定 0--1 范围的 \code{coolwarm} 色标绘制三维散点，使颜色能够直接表示概率高低；
+    \item 叠加 100 个实测样本，并使用空心圆与探针区分；
+    \item 核对三维坐标轴顺序和概率列顺序，防止特征轴或类别概率发生错位。
 \end{enumerate}
+
+探针属于人工构造的模型输入，用于观察模型函数在特征空间中的变化，不代表新增的 Iris 观测记录。概率图主要用于判断模型在不同特征组合下的置信程度和过渡区域。
 
 \subsection{Task 4：学习过程回放}
 
-Task 4 需要完成以下工作：
+Task 4 需要设计一个有助于解释分类器的扩展可视化。本实验选择回放保存的模型状态，具体工作包括：
 
 \begin{enumerate}
-    \item 读取 \code{learning\_states.npz} 的 301 组 $(W,b)$ 和 \code{learning\_history.csv} 的准确率记录；
-    \item 使用 Task 1 的训练集 scaler 标准化二维探针；
-    \item 计算 \code{grid @ W + b}，在 epoch 0、15、100、300 上绘制相同坐标范围的预测区域；
-    \item 绘制训练/验证准确率曲线，比较四个阶段的边界位置与数值变化。
+    \item 读取 \code{learning\_states.npz} 中的 301 组权重 $W$ 和偏置 $b$，以及 \code{learning\_history.csv} 中的 301 轮准确率记录；
+    \item 使用与 Task 1 相同的训练集 scaler 标准化二维探针，确保回放图的坐标和输入处理与原实验一致；
+    \item 对选定 epoch 计算 \code{grid @ W + b}，取最大得分对应的类别作为预测结果；
+    \item 选择 epoch 0、15、100、300，在相同样本和坐标范围下绘制四个预测区域面板；
+    \item 绘制完整训练/验证准确率曲线，并在曲线上标出四个回放阶段；
+    \item 对照四个阶段的边界位置和准确率，分析模型从欠拟合到逐渐稳定的过程。
 \end{enumerate}
+
+回放图上方展示预测边界随训练轮次的变化，下方展示训练集与验证集的准确率走势。该扩展说明了参数变化如何影响分类区域，以及训练准确率与验证准确率是否同步变化。
 
 \subsection{项目仓库}
 
