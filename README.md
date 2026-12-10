@@ -8,7 +8,7 @@
 https://github.com/Double0630/project2-visualization-student
 ```
 
-提交前必须把 `Double0630` 替换为实际 GitHub 用户名，并确认仓库已对助教和老师开放。
+仓库为公开访问状态，助教和老师可直接查看与下载。
 
 ## 项目结构
 
@@ -25,11 +25,10 @@ project2-visualization-student/
 │   ├── project2_overleaf.zip       # 可直接上传 Overleaf 的压缩包
 │   ├── 实验报告.md
 │   └── 实验报告.docx
-├── task-sources/                   # 课程提供的 Task 1–4 说明
 └── README.md
 ```
 
-`tasks.py` 是 starter 遗留文件，当前 `main.py` 不导入它，也不参与运行。
+
 
 ## 环境要求
 
@@ -145,7 +144,7 @@ report/project2_overleaf.zip
 Menu → Compiler → XeLaTeX
 ```
 
-提交前在 `report/overleaf/main.tex` 中把 `Double0630` 替换为实际 GitHub 用户名。
+
 
 ## 说明
 

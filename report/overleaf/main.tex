@@ -45,6 +45,8 @@
 \setlist[enumerate]{leftmargin=1.5em,itemsep=0pt,topsep=1pt}
 \setlength{\parindent}{2em}
 \setlength{\parskip}{1pt}
+\setlength{\textfloatsep}{5pt}
+\setlength{\intextsep}{4pt}
 
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\repoURL}{https://github.com/Double0630/project2-visualization-student}
@@ -305,14 +307,15 @@ Task 4 需要设计一个有助于解释分类器的扩展可视化。本实验�
 
 \subsection{Task 4：学习过程回放}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
-    \includegraphics[width=0.88\linewidth]{figs/fig5_learning_replay.jpg}
+    \includegraphics[width=0.78\linewidth]{figs/fig5_learning_replay.jpg}
     \caption{第 0、15、100、300 轮预测区域与准确率曲线。}
     \label{fig:replay}
 \end{figure}
+\vspace{-8pt}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \small
 \caption{Task 4 各阶段训练/验证准确率}
@@ -328,9 +331,11 @@ Epoch & 训练准确率 & 验证准确率 & 参考容差 \\
 \bottomrule
 \end{tabular}
 \end{table}
+\vspace{-4pt}
 
 第 0 轮模型几乎无区分能力；第 100 轮验证准确率达到 93.3\%；第 300 轮训练准确率为 97.1\%，验证准确率为 91.1\%。第 100 轮后验证准确率趋于平台。
 
+\enlargethispage{2\baselineskip}
 \section{Discussion}
 
 随机森林在 45 条验证样本上比逻辑回归多正确 2 条。随机森林能够形成局部矩形边界，适合拟合非线性阈值；逻辑回归参数少、概率变化平滑，可解释性更强。
