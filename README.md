@@ -22,9 +22,7 @@ project2-visualization-student/
 ├── outputs/                        # 程序自动生成的图片和 metrics.json
 ├── report/
 │   ├── overleaf/                   # Overleaf 可上传 LaTeX 项目
-│   ├── project2_overleaf.zip       # 可直接上传 Overleaf 的压缩包
-│   ├── 实验报告.md
-│   └── 实验报告.docx
+│   └── project2_overleaf.zip       # 可直接上传 Overleaf 的压缩包
 └── README.md
 ```
 

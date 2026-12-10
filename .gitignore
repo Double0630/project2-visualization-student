@@ -8,5 +8,8 @@ venv/
 .tools/
 report/zip_verify*/
 report/template_reference*/
+report/build_report.py
+report/实验报告.md
+report/实验报告.docx
 tasks.py
 task-sources/
